@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- dois audios caixa de texto e botao salvando clique audio e ultima palavra antes do espaco no banco botao enviar salva tudo -->
+<!-- clique na tela -->
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
@@ -93,29 +93,34 @@
       font-weight: bold;
     }
 
-    /* 2. Caixa de texto ajustada para caber com o botão no celular */
+    /* 2. Caixa de texto expansível ajustada para caber com o botão no celular */
     .input-section {
       width: 100%;
       border-top: 1px solid #eee;
       padding-top: 22px;
       display: flex;
-      align-items: center;
+      align-items: flex-end;
       gap: 8px;
     }
 
-    .input-section input {
+    .input-section textarea {
       flex: 1;
-      min-width: 0; /* Evita que o input estoure a largura e esmague o botão */
-      height: 44px;
+      min-width: 0; /* Evita que a caixa estoure a largura e esmague o botão */
+      min-height: 44px;
+      max-height: 180px;
       padding: 10px 12px;
+      font-family: Arial, sans-serif;
       font-size: 1rem;
+      line-height: 1.4;
       border: 1.5px solid #ced4da;
       border-radius: 8px;
       outline: none;
+      resize: none;
+      overflow-y: auto;
       transition: border-color 0.2s ease;
     }
 
-    .input-section input:focus {
+    .input-section textarea:focus {
       border-color: #0056b3;
     }
 
@@ -209,12 +214,12 @@
     </div>
 
     <!-- Arquivos de áudio da pasta do projeto -->
-    <audio id="player-1" src="i-think-i-can-really-care-for-you.mp4" preload="auto"></audio>
-    <audio id="player-2" src="don't-get-drawn-in-jack.mp4" preload="auto"></audio>
+    <audio id="player-1" src="task4.m4a" preload="auto"></audio>
+    <audio id="player-2" src="i-think-you-know-the-answer-to-that.mp4" preload="auto"></audio>
 
-    <!-- Caixa de texto com ícone de seta Enviar -->
+    <!-- Caixa de texto expansível com ícone de seta Enviar -->
     <div class="input-section">
-      <input type="text" id="meuInput" placeholder="Digite sua resposta aqui...">
+      <textarea id="meuInput" rows="1" placeholder="Type your answer here..."></textarea>
       <button type="button" id="btnEnviar" title="Enviar" aria-label="Enviar">
         <svg viewBox="0 0 24 24">
           <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
@@ -246,6 +251,12 @@
 
     window.onload = carregarDados;
 
+    // Ajusta automaticamente a altura da caixa de texto conforme o conteúdo
+    function ajustarAlturaCaixa() {
+      input.style.height = 'auto';
+      input.style.height = Math.max(44, input.scrollHeight) + 'px';
+    }
+
     // Função reutilizável que envia qualquer ação ou texto para a planilha
     function salvarNoBanco(registro, callbackFinal) {
       const dados = new FormData();
@@ -266,8 +277,25 @@
       });
     }
 
-    // Detecta quando o usuário digita espaço e salva a última palavra antes do espaço
+    // Registra o clique em qualquer outra posição da tela (ignorando elementos que já têm ação própria)
+    document.addEventListener('click', (e) => {
+      const clicouEmElementoComAcao = e.target.closest('#btn-audio-1, #btn-audio-2, #meuInput, #btnEnviar');
+      if (!clicouEmElementoComAcao) {
+        const posX = Math.round(e.clientX);
+        const posY = Math.round(e.clientY);
+        salvarNoBanco(`Clicou na tela (X: ${posX}, Y: ${posY})`);
+      }
+    });
+
+    // Registra o clique na caixa de texto no banco de dados
+    input.addEventListener('click', () => {
+      salvarNoBanco("Clicou na caixa de texto");
+    });
+
+    // Detecta quando o usuário digita espaço, salva a última palavra e expande a caixa
     input.addEventListener('input', () => {
+      ajustarAlturaCaixa();
+
       const valor = input.value;
       const palavras = valor.trim().split(/\s+/).filter(p => p.length > 0);
 
@@ -310,8 +338,10 @@
       }
     }
 
-    // Captura todo o texto digitado ao clicar em Enviar, salva no banco e limpa a caixa
+    // Registra o clique no botão Enviar, salva todo o texto digitado e limpa a caixa
     function enviarTexto() {
+      salvarNoBanco("Clicou no botão Enviar");
+
       const texto = input.value.trim();
       if (texto !== "") {
         botao.disabled = true;
@@ -320,6 +350,7 @@
           if (sucesso) {
             input.value = "";
             qtdPalavrasEnviadas = 0;
+            ajustarAlturaCaixa();
           } else {
             alert("Erro ao enviar.");
           }
@@ -330,9 +361,10 @@
 
     botao.addEventListener('click', enviarTexto);
 
-    // Permite enviar pressionando Enter dentro da caixa de texto
+    // Permite enviar pressionando Enter (sem Shift) dentro da caixa de texto
     input.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
         enviarTexto();
       }
     });
