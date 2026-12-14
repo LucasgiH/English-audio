@@ -81,8 +81,9 @@
       box-shadow: 0 0 12px rgba(0, 86, 179, 0.25);
     }
 
-    /* Aparência visual de botão desativado no Audio 2, mantendo o clique ativo */
-    #btn-audio-2 {
+    /* Aparência visual de botão desativado no Audio 2, mantendo o clique ativo
+    atiAu1 ativar audio 1 e desativar audio 2*/
+    /*#btn-audio-2 {
       opacity: 0.45;
       background-color: #e9ecef;
       border-color: #ced4da;
@@ -94,7 +95,7 @@
     #btn-audio-2:active {
       background-color: #e9ecef;
       transform: none;
-    }
+    }*/
 
     .audio-icon-btn svg {
       width: 38px;
@@ -230,7 +231,7 @@
 
     <!-- Arquivos de áudio da pasta do projeto -->
     <audio id="player-1" src="give-it-your-all-and-keep-to-the-shadows.mp4" preload="auto"></audio>
-    <audio id="player-2" src="i-think-you-know-the-answer-to-that.mp4" preload="auto"></audio>
+    <audio id="player-2" src="tell-him-through-your-thoughts-that-it's-all-gonna-be-okay-and-it's-time.mp4" preload="auto"></audio>
 
     <!-- Caixa de texto expansível com ícone de seta Enviar -->
     <div class="input-section">
@@ -334,7 +335,8 @@
       const player1 = document.getElementById('player-1');
       const player2 = document.getElementById('player-2');
 
-      if (numeroAudio === 1) {
+      //atiAu1 ativar audio 1 desativar audio 2
+      /*if (numeroAudio === 1) {
         player1.pause();
         player1.currentTime = 0;
         player2.pause();
@@ -348,6 +350,23 @@
         salvarNoBanco("Clicou no Áudio 1");
       } else if (numeroAudio === 2) {
         // Registra o clique no banco de dados, mas não toca nem altera o visual
+        salvarNoBanco("Clicou no Áudio 2");
+      }*/
+      player1.pause();
+      player1.currentTime = 0;
+      player2.pause();
+      player2.currentTime = 0;
+
+      btn1.classList.remove('selecionado');
+      btn2.classList.remove('selecionado');
+
+      if (numeroAudio === 1) {
+        btn1.classList.add('selecionado');
+        player1.play().catch(err => console.error("Erro ao tocar Áudio 1:", err));
+        salvarNoBanco("Clicou no Áudio 1");
+      } else if (numeroAudio === 2) {
+        btn2.classList.add('selecionado');
+        player2.play().catch(err => console.error("Erro ao tocar Áudio 2:", err));
         salvarNoBanco("Clicou no Áudio 2");
       }
     }
