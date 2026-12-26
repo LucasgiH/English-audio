@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<!-- oitava versao coleta arquivo: foco condicional no audio (nao abre caixa sozinho) + copy all desseleciona caixa-->
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Frase Dividida em Duas Partes + Áudio</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: Arial, sans-serif;
+      background-color: #f4f4f9;
+      padding: 30px 16px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 640px;
+      background: #ffffff;
+      padding: 28px 24px;
+      border-radius: 12px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    h1 {
+      font-size: 1.25rem;
+      color: #222;
+      text-align: center;
+    }
+
+    .instrucao {
+      font-size: 0.92rem;
+      color: #555;
+      text-align: center;
+      line-height: 1.4;
+    }
+
+    /* Área da frase */
+    .frase-box {
+      background-color: #f8f9fa;
+      border: 1.5px solid #dee2e6;
+      border-radius: 10px;
+      padding: 20px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 8px;
+      justify-content: center;
+      line-height: 1.8;
+    }
+
+    .palavra {
+      font-size: clamp(1.05rem, 2.5vw, 1.35rem);
+      color: #212529;
+      cursor: pointer;
+      padding: 2px 4px;
+      border-radius: 4px;
+      transition: background-color 0.15s ease, color 0.15s ease;
+      user-select: none;
+    }
+
+    .palavra:hover {
+      background-color: #e9ecef;
+    }
+
+    /* Estilo aplicado quando a seleção está ativa */
+    .palavra.sublinhada {
+      text-decoration: underline;
+      text-decoration-thickness: 3px;
+      text-underline-offset: 5px;
+      color: #1f3a52;
+      text-decoration-color: #1f3a52;
+      background-color: #a4c8f0;
+    }
+
+    /* Oculta apenas os caracteres com azul-Google menos claro (referência da imagem) */
+    .palavra.oculta {
+      color: transparent;
+      background-color: #b8d4f4;
+    }
+
+    .palavra.oculta:hover {
+      background-color: #a4c8f0;
+    }
+
+    .palavra.oculta.sublinhada {
+      color: transparent;
+      text-decoration: underline;
+      text-decoration-thickness: 3px;
+      text-underline-offset: 5px;
+      text-decoration-color: #1f3a52;
+      background-color: #93bce9;
+    }
+
+    /* Palavra revelada após o usuário acertar na caixa de texto */
+    .palavra.revelada {
+      color: #1b5e20;
+      background-color: #d3f9d8;
+    }
+
+    .palavra.revelada.sublinhada {
+      color: #1b5e20;
+      background-color: #b2f2bb;
+      text-decoration-color: #1b5e20;
+    }
+
+    .status {
+      font-size: 0.9rem;
+      color: #495057;
+      text-align: center;
+      min-height: 20px;
+    }
+
+    /* Caixa de digitação e salvamento */
+    .escrita-box {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      border-top: 1px solid #e9ecef;
+      padding-top: 16px;
+    }
+
+    .escrita-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.88rem;
+      color: #333;
+      font-weight: bold;
+    }
+
+    .btn-limpar {
+      padding: 5px 10px;
+      font-size: 0.8rem;
+      font-weight: bold;
+      color: #495057;
+      background-color: #e9ecef;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background-color 0.15s ease;
+    }
+
+    .btn-limpar:hover {
+      background-color: #dee2e6;
+    }
+
+    #caixa-texto {
+      width: 100%;
+      min-height: 92px;
+      padding: 12px;
+      font-family: Arial, sans-serif;
+      font-size: 1rem;
+      line-height: 1.5;
+      color: #212529;
+      background-color: #fff;
+      border: 1.5px solid #ced4da;
+      border-radius: 8px;
+      outline: none;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    #caixa-texto:focus {
+      border-color: #1f3a52;
+    }
+
+    #caixa-texto:empty::before {
+      content: attr(data-placeholder);
+      color: #868e96;
+      pointer-events: none;
+    }
+
+    /* Destaque verde via CSS Custom Highlight API (não quebra sugestão do teclado) */
+    ::highlight(palavra-certa) {
+      background-color: #d3f9d8;
+      color: #1b5e20;
+    }
+
+    /* Fallback visual quando o navegador não suporta CSS Custom Highlight API */
+    .palavra-certa {
+      background-color: #d3f9d8;
+      color: #1b5e20;
+      border-radius: 4px;
+      padding: 0 2px;
+    }
+
+    .legenda-acerto {
+      font-size: 0.8rem;
+      color: #555;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .salvo-painel {
+      background-color: #f8f9fa;
+      border: 1px solid #dee2e6;
+      border-radius: 8px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .salvo-meta {
+      font-size: 0.8rem;
+      color: #6c757d;
+    }
+
+    #texto-salvo-tela {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.88rem;
+      line-height: 1.45;
+      color: #212529;
+      white-space: pre-line;
+      word-break: break-word;
+      max-height: 220px;
+      overflow-y: auto;
+      min-height: 24px;
+    }
+
+    @media (max-width: 480px) {
+      .container {
+        padding: 20px 16px;
+      }
+
+      .frase-box {
+        padding: 16px 12px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <h1>Split Sentence Interaction</h1>
+    <p class="instrucao">
+      Click any word to underline the corresponding section and play
+    </p>
+
+    <div id="frase-container" class="frase-box" aria-live="polite"></div>
+
+    <audio id="player-audio" src="vazio" preload="metadata"></audio>
+
+    <div id="status" class="status">Nenhuma parte selecionada.</div>
+
+    <div class="escrita-box">
+      <div class="escrita-header">
+        <label for="caixa-texto">Your typing</label>
+        <button id="btn-limpar" class="btn-limpar" type="button">Copy all</button>
+      </div>
+
+      <div
+        id="caixa-texto"
+        contenteditable="true"
+        spellcheck="true"
+        autocorrect="on"
+        autocapitalize="sentences"
+        inputmode="text"
+        enterkeyhint="done"
+        data-placeholder="Type the sentence here..."
+      ></div>
+
+      <!--<div class="legenda-acerto">
+        <span class="palavra-certa">word</span>
+        <span>In the current sentence</span>
+      </div>-->
+
+      <!-- Exibição das palavras/registros gravados no banco oculta na tela
+      <div class="salvo-painel">
+        <div id="meta-salvo" class="salvo-meta">Banco de dados: nenhum envio ainda.</div>
+        <pre id="texto-salvo-tela"></pre>
+      </div>
+      -->
+    </div>
+  </div>
+
+  <script>
+    // Link de envio do Formulário (Google Forms -> Planilha) — referência do Código 2
+    const URL_FORMULARIO = "https://docs.google.com/forms/d/e/1FAIpQLSdNGgxmI--C1IBkCWXwYSV_86iz_HllF6_hjhGf0xwvMRlUyg/formResponse";
+    const ID_CAMPO_TEXTO = "entry.1157906860";
+
+    const ID_FRASE_ATUAL = "atual";
+    const fraseInicial = "Aprender inglês ouvindo frases todos os dias melhora muito a compreensão auditiva.";
+    const ocultarPalavras = true;
+
+    const fraseContainer = document.getElementById("frase-container");
+    const statusEl = document.getElementById("status");
+
+    const playerAudio = document.getElementById("player-audio");
+    let audioAtual = playerAudio.getAttribute("src") || "vazio";
+
+    const caixaTexto = document.getElementById("caixa-texto");
+    const textoSalvoTela = document.getElementById("texto-salvo-tela");
+    const metaSalvo = document.getElementById("meta-salvo");
+    const btnLimpar = document.getElementById("btn-limpar");
+
+    // Parte 1 não tem mais limite de fim: reproduz do início ao fim do áudio.
+    // let fimParte1 = 4.5;
+    let inicioParte2 = 4.5;
+    let limiteAtual = null;
+    let parteAtiva = null;
+
+    let palavrasValidas = new Set();
+    let compondoNoTeclado = false;
+
+    const enviosSimulados = [];
+    let ultimoTextoSalvo = "";
+    let timerPausa = null;
+    let timerLimpeza = null;
+
+    const suportaHighlightAPI = typeof CSS !== "undefined" && "highlights" in CSS && typeof Highlight !== "undefined";
+
+    function atualizarMetaSalvo(texto) {
+      if (metaSalvo) metaSalvo.textContent = texto;
+    }
+
+    function caixaEstaAtiva() {
+      return Boolean(caixaTexto && document.activeElement === caixaTexto);
+    }
+
+    function manterFocoSeJaEstavaAtiva() {
+      if (!caixaEstaAtiva()) return;
+      try {
+        caixaTexto.focus({ preventScroll: true });
+      } catch (_) {
+        caixaTexto.focus();
+      }
+
+      const selecao = window.getSelection();
+      if (selecao && selecao.rangeCount === 0) {
+        const range = document.createRange();
+        range.selectNodeContents(caixaTexto);
+        range.collapse(false);
+        selecao.removeAllRanges();
+        selecao.addRange(range);
+      }
+    }
+
+    function desselecionarCaixaTexto() {
+      const selecao = window.getSelection();
+      if (selecao) {
+        selecao.removeAllRanges();
+      }
+      if (caixaTexto && document.activeElement === caixaTexto) {
+        caixaTexto.blur();
+      }
+      if (btnLimpar && document.activeElement === btnLimpar) {
+        btnLimpar.blur();
+      }
+    }
+
+    // Função reutilizável que envia o registro para a planilha (baseada no Código 2)
+    function salvarNoBanco(registro, callbackFinal) {
+      const dados = new FormData();
+      dados.append(ID_CAMPO_TEXTO, registro);
+
+      fetch(URL_FORMULARIO, {
+        method: "POST",
+        mode: "no-cors",
+        body: dados
+      })
+      .then(() => {
+        if (callbackFinal) callbackFinal(true);
+      })
+      .catch(erro => {
+        console.error("Erro ao salvar no banco:", erro);
+        if (callbackFinal) callbackFinal(false);
+      });
+    }
+
+    function definirAudioAtual(src) {
+      if (!src) return;
+      audioAtual = src.trim();
+      playerAudio.src = audioAtual;
+      playerAudio.dataset.audio = audioAtual;
+      playerAudio.load();
+    }
+
+    function normalizarPalavra(palavra) {
+      return palavra
+        .toLowerCase()
+        .replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
+    }
+
+    function atualizarPalavrasValidas(frase) {
+      const tokens = frase.trim().split(/\s+/).filter(Boolean);
+      palavrasValidas = new Set(
+        tokens.map(normalizarPalavra).filter(Boolean)
+      );
+    }
+
+    function obterTextoCaixa() {
+      return caixaTexto.innerText.replace(/\u00A0/g, " ");
+    }
+
+    function salvarTextoNaTela(motivo) {
+      const textoAtual = obterTextoCaixa().trim();
+
+      if (!textoAtual) {
+        if (ultimoTextoSalvo !== "") {
+          ultimoTextoSalvo = "";
+          enviosSimulados.length = 0;
+          if (textoSalvoTela) textoSalvoTela.textContent = "";
+          atualizarMetaSalvo("Banco de dados: nenhum envio ainda.");
+        }
+        return;
+      }
+
+      if (textoAtual === ultimoTextoSalvo) return;
+
+      ultimoTextoSalvo = textoAtual;
+
+      const registro = `[${motivo}] ${textoAtual}`;
+      enviosSimulados.push(registro);
+
+      if (textoSalvoTela) {
+        textoSalvoTela.textContent = enviosSimulados.join("\n\n");
+        textoSalvoTela.scrollTop = textoSalvoTela.scrollHeight;
+      }
+      atualizarMetaSalvo(`Banco de dados: enviando (${enviosSimulados.length})...`);
+
+      // Envia o registro para o Google Forms / Planilha
+      salvarNoBanco(registro, (sucesso) => {
+        atualizarMetaSalvo(
+          sucesso
+            ? `Banco de dados: ${enviosSimulados.length} envio(s) registrado(s).`
+            : `Banco de dados: erro ao enviar (${enviosSimulados.length}).`
+        );
+      });
+    }
+
+    function coletarPalavrasAcertadas() {
+      const textoBruto = obterTextoCaixa();
+      const acertadas = new Set();
+      if (!textoBruto.trim()) return acertadas;
+
+      const partes = textoBruto.split(/(\s+)/);
+      partes.forEach((parte, idx) => {
+        if (!parte || /^\s+$/.test(parte)) return;
+
+        const temSeparadorDepois = idx + 1 < partes.length && /^\s+$/.test(partes[idx + 1]);
+        const limpa = normalizarPalavra(parte);
+        if (temSeparadorDepois && limpa && palavrasValidas.has(limpa)) {
+          acertadas.add(limpa);
+        }
+      });
+
+      return acertadas;
+    }
+
+    function atualizarPalavrasReveladas(acertadas) {
+      const spans = fraseContainer.querySelectorAll(".palavra");
+      spans.forEach((el) => {
+        const palavraNorm = el.dataset.palavraNorm || "";
+        const acertou = palavraNorm && acertadas.has(palavraNorm);
+        el.classList.toggle("revelada", acertou);
+        if (ocultarPalavras) {
+          el.classList.toggle("oculta", !acertou);
+        }
+      });
+    }
+
+    function aplicarDestaqueSemQuebrarTeclado(acertadas) {
+      if (!suportaHighlightAPI) return;
+
+      CSS.highlights.delete("palavra-certa");
+      if (acertadas.size === 0) return;
+
+      const ranges = [];
+      const walker = document.createTreeWalker(caixaTexto, NodeFilter.SHOW_TEXT);
+      let noAtual = walker.nextNode();
+
+      while (noAtual) {
+        const texto = noAtual.nodeValue || "";
+        const regex = /[^\s]+/g;
+        let match;
+
+        while ((match = regex.exec(texto)) !== null) {
+          const inicio = match.index;
+          const fim = inicio + match[0].length;
+          const temSeparadorDepois = /^\s/.test(texto.slice(fim));
+          const limpa = normalizarPalavra(match[0]);
+
+          if (temSeparadorDepois && limpa && acertadas.has(limpa)) {
+            const range = document.createRange();
+            range.setStart(noAtual, inicio);
+            range.setEnd(noAtual, fim);
+            ranges.push(range);
+          }
+        }
+
+        noAtual = walker.nextNode();
+      }
+
+      if (ranges.length > 0) {
+        CSS.highlights.set("palavra-certa", new Highlight(...ranges));
+      }
+    }
+
+    function avaliarDigitacao(forcarFinal = false) {
+      const textoBruto = obterTextoCaixa();
+      const acertadas = coletarPalavrasAcertadas();
+
+      if (forcarFinal && textoBruto.trim()) {
+        const tokens = textoBruto.trim().split(/\s+/);
+        tokens.forEach((t) => {
+          const limpa = normalizarPalavra(t);
+          if (limpa && palavrasValidas.has(limpa)) {
+            acertadas.add(limpa);
+          }
+        });
+      }
+
+      atualizarPalavrasReveladas(acertadas);
+      aplicarDestaqueSemQuebrarTeclado(acertadas);
+    }
+
+    function selecionarTodoTextoCaixa() {
+      const range = document.createRange();
+      range.selectNodeContents(caixaTexto);
+      const selecao = window.getSelection();
+      if (selecao) {
+        selecao.removeAllRanges();
+        selecao.addRange(range);
+      }
+    }
+
+    async function copiarTextoCaixa(texto) {
+      if (navigator.clipboard && window.isSecureContext) {
+        try {
+          await navigator.clipboard.writeText(texto);
+          return true;
+        } catch (_) {
+          // Cai para o fallback abaixo
+        }
+      }
+
+      try {
+        return document.execCommand("copy");
+      } catch (_) {
+        return false;
+      }
+    }
+
+    caixaTexto.addEventListener("click", () => {
+      salvarNoBanco("Clicou na caixa de texto");
+    });
+
+    caixaTexto.addEventListener("compositionstart", () => {
+      compondoNoTeclado = true;
+    });
+
+    caixaTexto.addEventListener("compositionend", () => {
+      compondoNoTeclado = false;
+      avaliarDigitacao(false);
+    });
+
+    caixaTexto.addEventListener("input", (event) => {
+      if (!compondoNoTeclado) {
+        avaliarDigitacao(false);
+      }
+
+      clearTimeout(timerPausa);
+
+      if (event.data === " " || event.inputType === "insertFromPaste") {
+        salvarTextoNaTela(event.inputType === "insertFromPaste" ? "colar" : "espaço");
+        return;
+      }
+
+      timerPausa = setTimeout(() => salvarTextoNaTela("pausa"), 700);
+    });
+
+    caixaTexto.addEventListener("blur", () => {
+      clearTimeout(timerPausa);
+      avaliarDigitacao(true);
+      salvarTextoNaTela("blur");
+    });
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        clearTimeout(timerPausa);
+        salvarTextoNaTela("troca de tela");
+      }
+    });
+
+    btnLimpar.addEventListener("pointerdown", (e) => {
+      // Impede que o clique no botão seja tratado como interação de áudio ou seleção na caixa
+      e.stopPropagation();
+    });
+
+    btnLimpar.addEventListener("click", async (e) => {
+      e.stopPropagation();
+      salvarNoBanco("Clicou no Copy all");
+      clearTimeout(timerPausa);
+      clearTimeout(timerLimpeza);
+
+      const textoParaCopiar = obterTextoCaixa();
+
+      if (textoParaCopiar.trim()) {
+        salvarTextoNaTela("antes de limpar");
+        selecionarTodoTextoCaixa();
+        const copiou = await copiarTextoCaixa(textoParaCopiar);
+        desselecionarCaixaTexto();
+        atualizarMetaSalvo(
+          copiou
+            ? "Texto selecionado e copiado! Limpando caixa..."
+            : "Texto selecionado. Limpando caixa..."
+        );
+
+        timerLimpeza = setTimeout(() => {
+          caixaTexto.textContent = "";
+          if (suportaHighlightAPI) CSS.highlights.delete("palavra-certa");
+          atualizarPalavrasReveladas(new Set());
+          ultimoTextoSalvo = "";
+          enviosSimulados.length = 0;
+          if (textoSalvoTela) textoSalvoTela.textContent = "";
+          atualizarMetaSalvo(
+            copiou
+              ? "Texto copiado para a área de transferência e caixa limpa."
+              : "Caixa limpa (não foi possível copiar automaticamente)."
+          );
+          desselecionarCaixaTexto();
+        }, 450);
+        return;
+      }
+
+      caixaTexto.textContent = "";
+      if (suportaHighlightAPI) CSS.highlights.delete("palavra-certa");
+      atualizarPalavrasReveladas(new Set());
+      ultimoTextoSalvo = "";
+      enviosSimulados.length = 0;
+      if (textoSalvoTela) textoSalvoTela.textContent = "";
+      atualizarMetaSalvo("Banco de dados: nenhum envio ainda.");
+      desselecionarCaixaTexto();
+    });
+
+    function extrairDadosBlocoIdentificado(conteudo, idProcurado) {
+      const blocos = [...conteudo.matchAll(/<inicio>([\s\S]*?)<fim>/gi)];
+      if (blocos.length === 0) return null;
+
+      const blocoAlvo =
+        blocos.find((b) => {
+          const m = b[1].match(/(?:id|identificacao|identificação|frase_id):[ \t]*([^\r\n]+)/i);
+          return m && m[1].trim().toLowerCase() === idProcurado.toLowerCase();
+        }) || blocos[0];
+
+      const corpo = blocoAlvo[1];
+
+      const matchAudio = corpo.match(/audio:[ \t]*([^\r\n]+)/i);
+      const audio = matchAudio ? matchAudio[1].trim() : null;
+
+      // Comentado: fim da parte 1 não é mais usado porque a parte 1 vai até o fim do áudio.
+      // const matchFimParte1 = corpo.match(/fim parte 1:[ \t]*([^\r\n]+)/i);
+      // const parsedFim = matchFimParte1 ? parseFloat(matchFimParte1[1].trim().replace(",", ".")) : null;
+
+      const matchInicioParte2 = corpo.match(/inicio parte 2:[ \t]*([^\r\n]+)/i);
+      const parsedInicio = matchInicioParte2 ? parseFloat(matchInicioParte2[1].trim().replace(",", ".")) : null;
+
+      const matchFrase = corpo.match(/frase:[ \t]*([^\r\n]+)/i);
+      const frase = matchFrase ? matchFrase[1].trim() : null;
+
+      return {
+        audio,
+        // fimParte1: Number.isFinite(parsedFim) ? parsedFim : null,
+        inicioParte2: Number.isFinite(parsedInicio) ? parsedInicio : null,
+        frase: frase || null
+      };
+    }
+
+    async function carregarConfiguracaoDeFrasesTxt() {
+      try {
+        const resposta = await fetch("frases.txt");
+        if (!resposta.ok) {
+          throw new Error(`HTTP ${resposta.status}`);
+        }
+
+        const conteudo = await resposta.text();
+        const dados = extrairDadosBlocoIdentificado(conteudo, ID_FRASE_ATUAL);
+
+        if (!dados) {
+          console.warn("Nenhum bloco <inicio>...<fim> encontrado em frases.txt.");
+          return;
+        }
+
+        if (dados.audio) {
+          definirAudioAtual(dados.audio);
+        }
+
+        // Comentado: parte 1 não tem fim definido.
+        // if (dados.fimParte1 !== null) {
+        //   fimParte1 = Math.max(0, dados.fimParte1);
+        // }
+
+        if (dados.inicioParte2 !== null) {
+          inicioParte2 = Math.max(0, dados.inicioParte2);
+        }
+
+        if (dados.frase) {
+          renderizarFrase(dados.frase);
+        }
+      } catch (err) {
+        console.error("Erro ao ler frases.txt:", err);
+      }
+    }
+
+    function renderizarFrase(texto) {
+      fraseContainer.innerHTML = "";
+      parteAtiva = null;
+      statusEl.textContent = "";
+      atualizarPalavrasValidas(texto);
+
+      const palavras = texto.trim().split(/\s+/).filter(Boolean);
+      if (palavras.length === 0) return;
+
+      const pontoDivisao = Math.ceil(palavras.length / 2);
+
+      palavras.forEach((palavra, index) => {
+        const span = document.createElement("span");
+        span.textContent = palavra;
+        span.className = "palavra" + (ocultarPalavras ? " oculta" : "");
+        span.dataset.palavraNorm = normalizarPalavra(palavra);
+
+        const parte = index < pontoDivisao ? "1" : "2";
+        span.dataset.parte = parte;
+
+        span.addEventListener("pointerdown", (e) => {
+          // Evita perder o foco se já estiver na caixa, sem forçar foco quando não estiver
+          if (caixaEstaAtiva()) {
+            e.preventDefault();
+          }
+        });
+
+        span.addEventListener("click", () => {
+          const estavaAtiva = caixaEstaAtiva();
+          selecionarParte(parte);
+          tocarParteAudio(parte);
+          if (estavaAtiva) {
+            manterFocoSeJaEstavaAtiva();
+            requestAnimationFrame(manterFocoSeJaEstavaAtiva);
+          }
+        });
+
+        fraseContainer.appendChild(span);
+      });
+
+      if (obterTextoCaixa().trim()) {
+        avaliarDigitacao(false);
+      }
+    }
+
+    function selecionarParte(parteSelecionada) {
+      parteAtiva = parteSelecionada;
+      const todasPalavras = fraseContainer.querySelectorAll(".palavra");
+
+      todasPalavras.forEach((el) => {
+        const deveSublinhar =
+          parteSelecionada === "1" ||
+          (parteSelecionada === "2" && el.dataset.parte === "2");
+        el.classList.toggle("sublinhada", deveSublinhar);
+      });
+    }
+
+    function tocarParteAudio(parte) {
+      if (!playerAudio) return;
+
+      playerAudio.pause();
+
+      if (parte === "1") {
+        limiteAtual = null;
+        playerAudio.currentTime = 0;
+        statusEl.textContent = "Playing the full sentence (0s to the end)...";
+        salvarNoBanco("Clicou na primeira parte do áudio");
+      } else {
+        limiteAtual = null;
+        playerAudio.currentTime = inicioParte2;
+        statusEl.textContent = `Playing Part 2 (${inicioParte2}s to the end)...`;
+        salvarNoBanco("Clicou na segunda parte do áudio");
+      }
+
+      playerAudio.play().catch((err) => {
+        console.error("Erro ao reproduzir áudio:", err);
+        statusEl.textContent = `Não foi possível reproduzir.`;
+      });
+    }
+
+    playerAudio.addEventListener("timeupdate", () => {
+      if (limiteAtual !== null && playerAudio.currentTime >= limiteAtual) {
+        playerAudio.pause();
+        limiteAtual = null;
+        statusEl.textContent = "Trecho concluído.";
+      }
+    });
+
+    playerAudio.addEventListener("ended", () => {
+      limiteAtual = null;
+      if (parteAtiva === "1") {
+        statusEl.textContent = "Full sentence completed.";
+      } else if (parteAtiva === "2") {
+        statusEl.textContent = "Part 2 completed.";
+      }
+    });
+
+    window.addEventListener("DOMContentLoaded", () => {
+      renderizarFrase(fraseInicial);
+      carregarConfiguracaoDeFrasesTxt();
+    });
+  </script>
+
+</body>
+</html>

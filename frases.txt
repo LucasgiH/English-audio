@@ -1,0 +1,10 @@
+<inicio>
+audio: our-portals-seem-to-let-light-and-sound-through.mp4
+inicio parte 2: 0.8
+frase: Our portals seem to let light and sound through
+<fim>
+<inicio>
+audio: task7.m4a
+inicio parte 2: 5.1
+frase: In the meantime you must lock the house keep all the doors and windows shut and let none of your pupils be alone at any time
+<fim>
