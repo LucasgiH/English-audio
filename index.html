@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- decima versao coleta arquivo: validacao sequencial caixa de texto -->
+<!-- decima versao coleta arquivo: validacao sequencial + clique fora das areas delimitadas -->
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
@@ -326,6 +326,16 @@
       });
     }
 
+    // Registra clique em qualquer área fora das partes já delimitadas
+    document.addEventListener("click", (e) => {
+      const clicouEmAreaDelimitada = e.target.closest(".palavra, #caixa-texto, #btn-limpar");
+      if (!clicouEmAreaDelimitada) {
+        const posX = Math.round(e.clientX);
+        const posY = Math.round(e.clientY);
+        salvarNoBanco(`Clicou na tela (X: ${posX}, Y: ${posY})`);
+      }
+    });
+
     function definirAudioAtual(src) {
       if (!src) return;
       audioAtual = src.trim();
@@ -651,11 +661,11 @@
       if (parte === "1") {
         limiteAtual = null;
         playerAudio.currentTime = 0;
-        salvarNoBanco("Clicou na primeira parte do áudio");
+        salvarNoBanco("Clicou parte 1 do áudio");
       } else {
         limiteAtual = null;
         playerAudio.currentTime = inicioParte2;
-        salvarNoBanco("Clicou na segunda parte do áudio");
+        salvarNoBanco("Clicou parte 2 do áudio");
       }
 
       playerAudio.play().catch((err) => {
