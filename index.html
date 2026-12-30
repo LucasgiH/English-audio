@@ -1,6 +1,5 @@
-
 <!DOCTYPE html>
-<!-- nona versao coleta arquivo: placeholder volta ao apagar tudo + topo compacto -->
+<!-- decima versao coleta arquivo: validacao sequencial caixa de texto -->
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
@@ -263,7 +262,7 @@
     let limiteAtual = null;
     let parteAtiva = null;
 
-    let palavrasValidas = new Set();
+    let palavrasOrdenadas = [];
     let compondoNoTeclado = false;
 
     const enviosSimulados = [];
@@ -341,9 +340,9 @@
         .replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
     }
 
-    function atualizarPalavrasValidas(frase) {
+    function atualizarPalavrasOrdenadas(frase) {
       const tokens = frase.trim().split(/\s+/).filter(Boolean);
-      palavrasValidas = new Set(tokens.map(normalizarPalavra).filter(Boolean));
+      palavrasOrdenadas = tokens.map(normalizarPalavra);
     }
 
     function obterTextoCaixa() {
@@ -370,82 +369,87 @@
       salvarNoBanco(registro);
     }
 
-    function coletarPalavrasAcertadas() {
+    // Valida tokens em ordem estrita: só aceita se bater com palavrasOrdenadas[indiceEsperado]
+    function avaliarSequenciaTokens(forcarFinal = false) {
       const textoBruto = obterTextoCaixa();
-      const acertadas = new Set();
-      if (!textoBruto.trim()) return acertadas;
+      const indicesRevelados = new Set();
+      const rangesCertos = [];
 
-      const partes = textoBruto.split(/(\s+)/);
-      partes.forEach((parte, idx) => {
-        if (!parte || /^\s+$/.test(parte)) return;
-        const temSeparadorDepois = idx + 1 < partes.length && /^\s+$/.test(partes[idx + 1]);
-        const limpa = normalizarPalavra(parte);
-        if (temSeparadorDepois && limpa && palavrasValidas.has(limpa)) {
-          acertadas.add(limpa);
+      if (!textoBruto.trim() || palavrasOrdenadas.length === 0) {
+        return { indicesRevelados, rangesCertos };
+      }
+
+      let indiceEsperado = 0;
+      const walker = document.createTreeWalker(caixaTexto, NodeFilter.SHOW_TEXT);
+      let noAtual = walker.nextNode();
+      const nosTexto = [];
+
+      while (noAtual) {
+        nosTexto.push(noAtual);
+        noAtual = walker.nextNode();
+      }
+
+      const tokensInfo = [];
+      nosTexto.forEach((no) => {
+        const texto = no.nodeValue || "";
+        const regex = /[^\s]+/g;
+        let match;
+        while ((match = regex.exec(texto)) !== null) {
+          const inicio = match.index;
+          const fim = inicio + match[0].length;
+          const temSeparadorDepois = /^\s/.test(texto.slice(fim));
+          tokensInfo.push({
+            no,
+            inicio,
+            fim,
+            valor: match[0],
+            temSeparadorDepois
+          });
         }
       });
 
-      return acertadas;
+      tokensInfo.forEach((token, idx) => {
+        const ehUltimo = idx === tokensInfo.length - 1;
+        const concluido = token.temSeparadorDepois || (forcarFinal && ehUltimo);
+        if (!concluido) return;
+        if (indiceEsperado >= palavrasOrdenadas.length) return;
+
+        const limpa = normalizarPalavra(token.valor);
+        if (limpa && limpa === palavrasOrdenadas[indiceEsperado]) {
+          indicesRevelados.add(indiceEsperado);
+          indiceEsperado += 1;
+
+          const range = document.createRange();
+          range.setStart(token.no, token.inicio);
+          range.setEnd(token.no, token.fim);
+          rangesCertos.push(range);
+        }
+      });
+
+      return { indicesRevelados, rangesCertos };
     }
 
-    function atualizarPalavrasReveladas(acertadas) {
+    function atualizarPalavrasReveladas(indicesRevelados) {
       const spans = fraseContainer.querySelectorAll(".palavra");
       spans.forEach((el) => {
-        const palavraNorm = el.dataset.palavraNorm || "";
-        const acertou = palavraNorm && acertadas.has(palavraNorm);
+        const idx = Number(el.dataset.indice);
+        const acertou = Number.isInteger(idx) && indicesRevelados.has(idx);
         el.classList.toggle("revelada", acertou);
         if (ocultarPalavras) el.classList.toggle("oculta", !acertou);
       });
     }
 
-    function aplicarDestaqueSemQuebrarTeclado(acertadas) {
+    function aplicarDestaqueSemQuebrarTeclado(rangesCertos) {
       if (!suportaHighlightAPI) return;
       CSS.highlights.delete("palavra-certa");
-      if (acertadas.size === 0) return;
-
-      const ranges = [];
-      const walker = document.createTreeWalker(caixaTexto, NodeFilter.SHOW_TEXT);
-      let noAtual = walker.nextNode();
-
-      while (noAtual) {
-        const texto = noAtual.nodeValue || "";
-        const regex = /[^\s]+/g;
-        let match;
-
-        while ((match = regex.exec(texto)) !== null) {
-          const inicio = match.index;
-          const fim = inicio + match[0].length;
-          const temSeparadorDepois = /^\s/.test(texto.slice(fim));
-          const limpa = normalizarPalavra(match[0]);
-
-          if (temSeparadorDepois && limpa && acertadas.has(limpa)) {
-            const range = document.createRange();
-            range.setStart(noAtual, inicio);
-            range.setEnd(noAtual, fim);
-            ranges.push(range);
-          }
-        }
-        noAtual = walker.nextNode();
-      }
-
-      if (ranges.length > 0) {
-        CSS.highlights.set("palavra-certa", new Highlight(...ranges));
-      }
+      if (!rangesCertos || rangesCertos.length === 0) return;
+      CSS.highlights.set("palavra-certa", new Highlight(...rangesCertos));
     }
 
     function avaliarDigitacao(forcarFinal = false) {
-      const textoBruto = obterTextoCaixa();
-      const acertadas = coletarPalavrasAcertadas();
-
-      if (forcarFinal && textoBruto.trim()) {
-        textoBruto.trim().split(/\s+/).forEach((t) => {
-          const limpa = normalizarPalavra(t);
-          if (limpa && palavrasValidas.has(limpa)) acertadas.add(limpa);
-        });
-      }
-
-      atualizarPalavrasReveladas(acertadas);
-      aplicarDestaqueSemQuebrarTeclado(acertadas);
+      const { indicesRevelados, rangesCertos } = avaliarSequenciaTokens(forcarFinal);
+      atualizarPalavrasReveladas(indicesRevelados);
+      aplicarDestaqueSemQuebrarTeclado(rangesCertos);
     }
 
     function selecionarTodoTextoCaixa() {
@@ -594,7 +598,7 @@
     function renderizarFrase(texto) {
       fraseContainer.innerHTML = "";
       parteAtiva = null;
-      atualizarPalavrasValidas(texto);
+      atualizarPalavrasOrdenadas(texto);
 
       const palavras = texto.trim().split(/\s+/).filter(Boolean);
       if (palavras.length === 0) return;
@@ -605,6 +609,7 @@
         const span = document.createElement("span");
         span.textContent = palavra;
         span.className = "palavra" + (ocultarPalavras ? " oculta" : "");
+        span.dataset.indice = String(index);
         span.dataset.palavraNorm = normalizarPalavra(palavra);
 
         const parte = index < pontoDivisao ? "1" : "2";
