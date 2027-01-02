@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- decima versao coleta arquivo: validacao sequencial + clique fora das areas delimitadas -->
+<!-- decima versao coleta arquivo: validacao verde caixa de texto menos exigente + clique fora das areas delimitadas -->
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
@@ -379,7 +379,7 @@
       salvarNoBanco(registro);
     }
 
-    // Valida tokens em ordem estrita: só aceita se bater com palavrasOrdenadas[indiceEsperado]
+    // Validação igual ao código modelo: avança cursorOriginal permitindo pular palavras à frente, sem voltar
     function avaliarSequenciaTokens(forcarFinal = false) {
       const textoBruto = obterTextoCaixa();
       const indicesRevelados = new Set();
@@ -389,7 +389,6 @@
         return { indicesRevelados, rangesCertos };
       }
 
-      let indiceEsperado = 0;
       const walker = document.createTreeWalker(caixaTexto, NodeFilter.SHOW_TEXT);
       let noAtual = walker.nextNode();
       const nosTexto = [];
@@ -418,16 +417,27 @@
         }
       });
 
+      let cursorOriginal = 0;
+
       tokensInfo.forEach((token, idx) => {
         const ehUltimo = idx === tokensInfo.length - 1;
         const concluido = token.temSeparadorDepois || (forcarFinal && ehUltimo);
         if (!concluido) return;
-        if (indiceEsperado >= palavrasOrdenadas.length) return;
 
         const limpa = normalizarPalavra(token.valor);
-        if (limpa && limpa === palavrasOrdenadas[indiceEsperado]) {
-          indicesRevelados.add(indiceEsperado);
-          indiceEsperado += 1;
+        if (!limpa) return;
+
+        let encontradoEm = -1;
+        for (let i = cursorOriginal; i < palavrasOrdenadas.length; i++) {
+          if (palavrasOrdenadas[i] === limpa) {
+            encontradoEm = i;
+            break;
+          }
+        }
+
+        if (encontradoEm !== -1) {
+          indicesRevelados.add(encontradoEm);
+          cursorOriginal = encontradoEm + 1;
 
           const range = document.createRange();
           range.setStart(token.no, token.inicio);
@@ -661,11 +671,11 @@
       if (parte === "1") {
         limiteAtual = null;
         playerAudio.currentTime = 0;
-        salvarNoBanco("Clicou parte 1 do áudio");
+        salvarNoBanco("Clicou parte 1 áudio");
       } else {
         limiteAtual = null;
         playerAudio.currentTime = inicioParte2;
-        salvarNoBanco("Clicou parte 2 do áudio");
+        salvarNoBanco("Clicou parte 2 áudio");
       }
 
       playerAudio.play().catch((err) => {
